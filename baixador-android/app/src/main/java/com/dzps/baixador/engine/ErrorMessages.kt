@@ -1,16 +1,26 @@
 package com.dzps.baixador.engine
 
+/** Tipo de erro, para a tela oferecer a ação certa (ex.: botão "Entrar no Instagram"). */
+enum class ErrorKind { NETWORK, YOUTUBE_BLOCKED, INSTAGRAM_LOGIN, OTHER }
+
+data class FriendlyError(val message: String, val kind: ErrorKind)
+
 /** Traduz os erros do yt-dlp para mensagens que dá para entender. */
 object ErrorMessages {
 
-    private data class Rule(val needles: List<String>, val message: String)
+    private data class Rule(
+        val needles: List<String>,
+        val message: String,
+        val kind: ErrorKind = ErrorKind.OTHER,
+    )
 
     private val rules = listOf(
         Rule(
             listOf("unable to resolve host", "failed to resolve", "name resolution",
                 "network is unreachable", "no address associated", "connection refused",
                 "timed out", "connection reset"),
-            "Sem conexão com a internet (ou ela caiu no meio). Verifique e tente de novo."
+            "Sem conexão com a internet (ou ela caiu no meio). Verifique e tente de novo.",
+            ErrorKind.NETWORK,
         ),
         Rule(
             listOf("there is no video in this post", "no video formats found",
@@ -19,7 +29,9 @@ object ErrorMessages {
         ),
         Rule(
             listOf("confirm you're not a bot", "confirm you’re not a bot", "not a bot"),
-            "O YouTube limitou os pedidos temporariamente. Atualize o motor (⋮ → Atualizar yt-dlp) e tente de novo em alguns minutos."
+            "O YouTube limitou os pedidos temporariamente. Atualize o yt-dlp e tente de novo em alguns " +
+                "minutos (trocar entre Wi-Fi e dados móveis também costuma resolver).",
+            ErrorKind.YOUTUBE_BLOCKED,
         ),
         Rule(
             listOf("http error 429", "too many requests"),
@@ -33,7 +45,8 @@ object ErrorMessages {
             listOf("login required", "rate-limit reached", "rate limit reached",
                 "requested content is not available", "log in to", "login_required",
                 "empty media response", "you need to log in", "locked behind the login"),
-            "O Instagram pediu login para esse conteúdo. Toque em ⋮ → \"Entrar no Instagram\" e tente de novo."
+            "O Instagram pediu login para esse conteúdo. Entre na sua conta e tente de novo.",
+            ErrorKind.INSTAGRAM_LOGIN,
         ),
         Rule(listOf("private video", "this video is private", "private account", "is private"),
             "Esse conteúdo é privado."),
@@ -54,12 +67,17 @@ object ErrorMessages {
             "Sem espaço no armazenamento do celular."),
     )
 
-    fun friendly(raw: String?): String {
-        if (raw.isNullOrBlank()) return "Algo deu errado. Tente de novo."
+    private const val GENERIC = "Algo deu errado. Tente de novo."
+
+    fun classify(raw: String?): FriendlyError {
+        if (raw.isNullOrBlank()) return FriendlyError(GENERIC, ErrorKind.OTHER)
         val lower = raw.lowercase()
-        rules.firstOrNull { rule -> rule.needles.any { lower.contains(it) } }?.let { return it.message }
-        return lastErrorLine(raw) ?: "Algo deu errado. Tente de novo."
+        rules.firstOrNull { rule -> rule.needles.any { lower.contains(it) } }
+            ?.let { return FriendlyError(it.message, it.kind) }
+        return FriendlyError(lastErrorLine(raw) ?: GENERIC, ErrorKind.OTHER)
     }
+
+    fun friendly(raw: String?): String = classify(raw).message
 
     /** A última linha "ERROR: ..." do yt-dlp, sem o prefixo. */
     fun lastErrorLine(raw: String): String? = raw.lineSequence()

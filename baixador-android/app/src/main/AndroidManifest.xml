@@ -47,6 +47,46 @@
             android:exported="false"
             android:label="@string/instagram_login_title" />
 
+        <activity
+            android:name=".ui.SettingsActivity"
+            android:exported="false"
+            android:label="@string/settings_title" />
+
+        <!-- Baixa direto, sem abrir o app (atalhos do menu Compartilhar abaixo) -->
+        <activity
+            android:name=".ui.QuickDownloadActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Baixador.Translucent" />
+
+        <activity-alias
+            android:name=".ShareMp4"
+            android:exported="true"
+            android:icon="@mipmap/ic_share_mp4"
+            android:label="@string/share_mp4"
+            android:targetActivity=".ui.QuickDownloadActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".ShareMp3"
+            android:exported="true"
+            android:icon="@mipmap/ic_share_mp3"
+            android:label="@string/share_mp3"
+            android:targetActivity=".ui.QuickDownloadActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- Os downloads rodam via WorkManager como serviço em primeiro plano -->
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"

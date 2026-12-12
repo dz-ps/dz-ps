@@ -42,7 +42,11 @@ sealed interface UpdateResult {
     data class Failed(val message: String) : UpdateResult
 }
 
-class EngineException(message: String, val raw: String? = null) : Exception(message)
+class EngineException(
+    message: String,
+    val raw: String? = null,
+    val kind: ErrorKind = ErrorKind.OTHER,
+) : Exception(message)
 
 /**
  * Envolve o yt-dlp (rodando num Python embutido) e o ffmpeg.
@@ -131,9 +135,9 @@ object YtDlpEngine {
                 onSuccess = { cont.resume(it) },
                 onFailure = { e ->
                     val mapped = when (e) {
-                        is YoutubeDLException -> EngineException(
-                            ErrorMessages.friendly(e.message), e.message
-                        )
+                        is YoutubeDLException -> ErrorMessages.classify(e.message).let { f ->
+                            EngineException(f.message, e.message, f.kind)
+                        }
                         is YoutubeDL.CanceledException -> kotlinx.coroutines.CancellationException("Cancelado")
                         else -> e
                     }
@@ -153,7 +157,9 @@ object YtDlpEngine {
         if (!lock.writeLock().tryLock()) return@withContext UpdateResult.Busy
         _state.update { it.copy(updating = true) }
         try {
-            val status = YoutubeDL.updateYoutubeDL(app, YoutubeDL.UpdateChannel.STABLE)
+            val channel = if (Settings.nightly(app)) YoutubeDL.UpdateChannel.NIGHTLY
+            else YoutubeDL.UpdateChannel.STABLE
+            val status = YoutubeDL.updateYoutubeDL(app, channel)
             app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit { putLong(KEY_LAST_UPDATE_CHECK, System.currentTimeMillis()) }
             val version = YoutubeDL.version(app) ?: YoutubeDL.versionName(app)

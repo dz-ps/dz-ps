@@ -19,12 +19,35 @@ data class DownloadOptions(
     val maxResolution: Int? = null,
     val audioKbps: Int = 320,
     val preferH264: Boolean = true,
-)
+    /** Trecho a baixar, em segundos. null/null = vídeo inteiro; fim null = até o final. */
+    val sectionStart: Long? = null,
+    val sectionEnd: Long? = null,
+) {
+    val hasSection: Boolean get() = sectionStart != null || sectionEnd != null
+
+    /** Ex.: "1:30–2:45", "1:30–fim", "início–0:45". */
+    fun sectionLabel(): String? = if (!hasSection) null else
+        (sectionStart?.formatDuration() ?: "início") + "–" + (sectionEnd?.formatDuration() ?: "fim")
+}
 
 /** Monta os argumentos de linha de comando do yt-dlp. Puro Kotlin, testável na JVM. */
 object YtDlpArgs {
 
     const val OUTPUT_TEMPLATE = "%(title).150B [%(id)s].%(ext)s"
+
+    /** Valores de "qualidade padrão do vídeo" (0 = melhor disponível). */
+    val VIDEO_DEFAULTS = listOf(0, 2160, 1440, 1080, 720, 480, 360)
+
+    fun outputTemplate(options: DownloadOptions): String {
+        if (!options.hasSection) return OUTPUT_TEMPLATE
+        val start = TimeInput.compactLabel(options.sectionStart ?: 0)
+        val end = options.sectionEnd?.let(TimeInput::compactLabel) ?: "fim"
+        return "%(title).130B [%(id)s] (trecho $start-$end).%(ext)s"
+    }
+
+    /** Ex.: "*90-165" ou "*90-inf". */
+    fun sectionSpec(options: DownloadOptions): String? = if (!options.hasSection) null else
+        "*${options.sectionStart ?: 0}-${options.sectionEnd ?: "inf"}"
 
     /** Corta a capa do MP3 em quadrado (fica bonita no player de música). */
     const val SQUARE_COVER_PPA =
@@ -59,9 +82,10 @@ object YtDlpArgs {
             add("--retries"); add("10")
             add("--fragment-retries"); add("10")
             add("--paths"); add(outputDir)
-            add("-o"); add(OUTPUT_TEMPLATE)
+            add("-o"); add(outputTemplate(options))
             add("--embed-metadata")
             cookiesFile?.let { add("--cookies"); add(it) }
+            sectionSpec(options)?.let { add("--download-sections"); add(it) }
 
             when (options.mode) {
                 Mode.VIDEO -> {

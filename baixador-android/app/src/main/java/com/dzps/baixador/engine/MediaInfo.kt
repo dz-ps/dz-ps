@@ -16,7 +16,69 @@ data class MediaInfo(
     val resolutions: List<Int>,
     val hasVideo: Boolean,
     val isLive: Boolean,
+    /** Formatos disponíveis (só para vídeo único; vazio em playlists/carrosséis). */
+    val formats: List<FormatInfo> = emptyList(),
 )
+
+data class FormatInfo(
+    val resolution: Int?,
+    val vcodec: String?,
+    val acodec: String?,
+    /** kbit/s total e de áudio */
+    val tbr: Double?,
+    val abr: Double?,
+    /** bytes (exato ou aproximado) */
+    val filesize: Long?,
+) {
+    val hasVideo get() = resolution != null && vcodec != "none"
+    val isAudioOnly get() = vcodec == "none" && acodec != null && acodec != "none"
+    val hasAudio get() = acodec != null && acodec != "none"
+    val isH264 get() = vcodec?.let { it.startsWith("avc") || it.startsWith("h264") } == true
+    val isAac get() = acodec?.let { it.startsWith("mp4a") || it.startsWith("aac") } == true
+}
+
+/**
+ * Estima o tamanho do arquivo final, imitando a escolha de formato do yt-dlp
+ * (veja [YtDlpArgs.formatSort]). É uma aproximação: serve para mostrar "~85 MB".
+ */
+object SizeEstimator {
+
+    fun video(info: MediaInfo, maxResolution: Int?, preferH264: Boolean): Long? {
+        val duration = info.durationSeconds
+        fun size(f: FormatInfo): Long? = f.filesize
+            ?: f.tbr?.let { tbr -> duration?.let { d -> (tbr * 125 * d).toLong() } }
+
+        val videos = info.formats.filter { it.hasVideo }
+        if (videos.isEmpty()) return null
+        val capped = if (maxResolution == null) videos else
+            videos.filter { it.resolution!! <= maxResolution }
+                .ifEmpty { videos.filter { it.resolution == videos.minOf { v -> v.resolution!! } } }
+        val bestRes = capped.maxOf { it.resolution!! }
+        val atRes = capped.filter { it.resolution == bestRes }
+        val pool = if (preferH264) atRes.filter { it.isH264 }.ifEmpty { atRes } else atRes
+        val chosen = pool.maxByOrNull { it.tbr ?: it.filesize?.toDouble() ?: 0.0 } ?: return null
+        val videoSize = size(chosen) ?: return null
+        if (chosen.hasAudio) return videoSize
+
+        val audios = info.formats.filter { it.isAudioOnly }
+        val audioPool = if (preferH264) audios.filter { it.isAac }.ifEmpty { audios } else audios
+        val audio = audioPool.maxByOrNull { it.abr ?: it.tbr ?: 0.0 }
+        return videoSize + (audio?.let(::size) ?: 0L)
+    }
+
+    fun mp3(durationSeconds: Long?, kbps: Int): Long? =
+        durationSeconds?.takeIf { it > 0 }?.let { it * kbps * 125L }
+
+    /** Ajusta a estimativa para um trecho do vídeo. */
+    fun forSection(total: Long?, durationSeconds: Long?, start: Long?, end: Long?): Long? {
+        if (total == null) return null
+        if (start == null && end == null) return total
+        val d = durationSeconds?.takeIf { it > 0 } ?: return null
+        val s = (start ?: 0).coerceIn(0, d)
+        val e = (end ?: d).coerceIn(s, d)
+        return total * (e - s) / d
+    }
+}
 
 object MediaInfoParser {
 
@@ -83,6 +145,21 @@ object MediaInfoParser {
             resolutions = resolutions,
             hasVideo = hasVideo,
             isLive = root.optBoolean("is_live", false),
+            formats = if (isPlaylist) emptyList() else allFormats.mapNotNull { toFormat(it) },
+        )
+    }
+
+    private fun toFormat(f: JSONObject): FormatInfo? {
+        if (f.optString("ext") == "mhtml") return null
+        if (f.optString("format_note").contains("storyboard", ignoreCase = true)) return null
+        fun num(key: String): Double? = f.optDouble(key).takeIf { !it.isNaN() && it > 0 }
+        return FormatInfo(
+            resolution = if (isVideo(f)) resolutionOf(f) else null,
+            vcodec = f.str("vcodec"),
+            acodec = f.str("acodec"),
+            tbr = num("tbr"),
+            abr = num("abr"),
+            filesize = (num("filesize") ?: num("filesize_approx"))?.toLong(),
         )
     }
 

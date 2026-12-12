@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -71,14 +72,29 @@ object Notifications {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
         } else openAppIntent(context)
-        val n = NotificationCompat.Builder(context, CHANNEL_DONE)
+        val builder = NotificationCompat.Builder(context, CHANNEL_DONE)
             .setSmallIcon(R.drawable.ic_stat_download)
             .setContentTitle("Download concluído")
             .setContentText(title)
             .setStyle(NotificationCompat.BigTextStyle().bigText("$title\nSalvo em Download/${MediaSaver.FOLDER}"))
             .setAutoCancel(true)
             .setContentIntent(contentIntent)
-            .build()
+        if (uri != null) {
+            val send = Intent(Intent.ACTION_SEND)
+                .setType(mime ?: "*/*")
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            send.clipData = ClipData.newRawUri(title, uri)
+            val chooser = Intent.createChooser(send, "Compartilhar")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            val shareIntent = PendingIntent.getActivity(
+                context, id + 100_000, chooser,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            builder.addAction(0, "Abrir", contentIntent)
+            builder.addAction(0, "Compartilhar", shareIntent)
+        }
+        val n = builder.build()
         @Suppress("MissingPermission")
         NotificationManagerCompat.from(context).notify(id, n)
     }

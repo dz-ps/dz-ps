@@ -8,20 +8,33 @@ na melhor qualidade disponível. Tudo roda no próprio celular, sem servidor e s
 
 - **Vídeo MP4** até 4K/8K (o que o vídeo oferecer). O app junta automaticamente o melhor vídeo
   com o melhor áudio. Escolha a resolução: Melhor, 2160p, 1440p, 1080p, 720p…
-  - Por padrão já vem marcado **até 1080p**, que gera um arquivo menor e abre em qualquer aparelho.
+  - Por padrão já vem marcado **até 1080p**, que gera um arquivo menor e abre em qualquer aparelho
+    (dá para mudar o padrão nas Configurações).
   - Opção **"Preferir H.264"** (ligada por padrão): o vídeo abre em qualquer galeria, player e no WhatsApp.
 - **Áudio MP3** em 320 / 256 / 192 / 128 kbps, com **capa** (miniatura do vídeo, recortada em
   quadrado) e **título/artista** preenchidos.
+- **Tamanho estimado** de cada qualidade antes de baixar (ex.: *1080p · ~85 MB*).
+- **Baixar só um trecho**: informe início e fim (ex.: `1:30` a `2:45`) e o app baixa só aquela
+  parte, em MP4 ou MP3.
+- **Atalhos "Baixar MP4" e "Baixar MP3" no menu Compartilhar**: o download começa na hora, sem
+  abrir o app, com a qualidade padrão. *Compartilhar → Baixador* continua abrindo o app para
+  escolher a qualidade.
+- **Detecta link copiado**: ao abrir o app com um link do YouTube/Instagram na área de
+  transferência, ele oferece buscar direto (dá para desligar).
+- **Histórico** dos downloads, que fica salvo mesmo depois de fechar o app: abrir, compartilhar,
+  baixar de novo (na mesma ou em outra qualidade), remover da lista ou apagar o arquivo.
+- **Progresso detalhado**: porcentagem, velocidade, MB baixados e tempo restante, no app e na notificação.
 - **Instagram**: reels, vídeos, posts com vários vídeos (carrossel) e IGTV. Para posts que exigem
-  login, entre na sua conta pelo menu ⋮ → *Entrar no Instagram*. O login acontece na página
+  login, entre na sua conta em ⚙ *Configurações → Instagram*. O login acontece na página
   oficial do Instagram e o app só guarda o cookie de sessão, no próprio celular.
-- **Compartilhar → Baixador**: no app do YouTube/Instagram, toque em *Compartilhar* e escolha o
-  Baixador. O link já chega pronto.
 - **Downloads em segundo plano**, com notificação de progresso e botão de cancelar. Continuam
-  mesmo se você sair do app.
+  mesmo se você sair do app. A notificação de concluído tem os botões *Abrir* e *Compartilhar*.
+- **Erros com solução em um toque**: quando o YouTube bloqueia, aparece *Atualizar yt-dlp*;
+  quando o Instagram pede login, aparece *Entrar no Instagram*.
 - Arquivos salvos em **`Download/Baixador`**, visíveis na galeria e no player de música.
-- **Atualização automática do yt-dlp** (1x por dia) e manual pelo menu. Quando o YouTube muda
-  alguma coisa, normalmente basta atualizar.
+- **Atualização automática do yt-dlp** (1x por dia) e manual nas Configurações. Quando o YouTube
+  muda alguma coisa, normalmente basta atualizar. Se a versão estável ainda não resolveu, dá para
+  ativar a versão **nightly** (atualizada todo dia).
 - Tema claro/escuro e cores dinâmicas (Material You).
 
 ## Instalar no celular
@@ -45,18 +58,22 @@ a cada push que mexe nesta pasta. Também dá para rodar manualmente em **Action
 
 ## Como usar
 
-1. Copie o link do vídeo ou post (ou use *Compartilhar → Baixador*).
-2. Toque em **Colar** e depois em **Buscar**. Aparecem a miniatura, o título e as qualidades disponíveis.
-3. Escolha **Vídeo MP4** ou **Áudio MP3** e a qualidade.
-4. Toque em **Baixar**. Quando terminar, toque em **Abrir** ou **Compartilhar**.
+1. No YouTube ou Instagram, toque em **Compartilhar → Baixador** (ou copie o link e abra o app:
+   ele oferece colar sozinho).
+2. Aparecem a miniatura, o título e as qualidades disponíveis com o tamanho estimado.
+3. Escolha **Vídeo MP4** ou **Áudio MP3**, a qualidade e, se quiser, ative **Baixar só um trecho**.
+4. Toque em **Baixar**. Quando terminar, toque em **Abrir** ou **Compartilhar** (no app ou na notificação).
+
+Com pressa? Em *Compartilhar*, escolha **Baixar MP4** ou **Baixar MP3**: o download começa na hora.
 
 ## Problemas comuns
 
 | Mensagem | O que fazer |
 |---|---|
-| "O YouTube limitou os pedidos temporariamente" | Menu ⋮ → **Atualizar yt-dlp** e tente de novo em alguns minutos. Trocar de rede (Wi-Fi ↔ dados) também costuma resolver. |
-| "O Instagram pediu login para esse conteúdo" | Menu ⋮ → **Entrar no Instagram** e tente de novo. |
+| "O YouTube limitou os pedidos temporariamente" | Toque em **Atualizar yt-dlp** e tente de novo em alguns minutos. Trocar de rede (Wi-Fi ↔ dados) também costuma resolver. Se continuar, ative a versão **nightly** nas Configurações. |
+| "O Instagram pediu login para esse conteúdo" | Toque em **Entrar no Instagram** (ou ⚙ Configurações → Instagram) e tente de novo. |
 | "Esse post não tem vídeo" | O post do Instagram só tem fotos. |
+| Não aparecem "Baixar MP4"/"Baixar MP3" no Compartilhar | Alguns celulares escondem atalhos usados pouco: role a lista do Compartilhar até o fim ou toque em *Mais*. |
 | O vídeo em 4K/2K não abre | Acima de 1080p o YouTube só oferece VP9/AV1. Baixe em 1080p ou use um player como o VLC. |
 
 ## Compilar
@@ -103,20 +120,23 @@ No GitHub Actions, cadastre os secrets `BAIXADOR_KEYSTORE_BASE64` (saída de `ba
 
 ```
 app/src/main/java/com/dzps/baixador/
-├── BaixadorApp.kt            inicializa o motor e as notificações
+├── BaixadorApp.kt            inicializa o motor, as notificações e o histórico
 ├── engine/
 │   ├── YtDlpEngine.kt        init, buscar informações, executar, atualizar o yt-dlp
-│   ├── YtDlpArgs.kt          argumentos do yt-dlp para MP4/MP3 (formato, qualidade, capa)
-│   ├── MediaInfo.kt          lê o JSON do yt-dlp (título, miniatura, resoluções…)
+│   ├── YtDlpArgs.kt          argumentos do yt-dlp para MP4/MP3 (formato, qualidade, capa, trecho)
+│   ├── MediaInfo.kt          lê o JSON do yt-dlp (título, miniatura, formatos) e estima tamanhos
+│   ├── OutputParser.kt       lê a saída do yt-dlp (%, velocidade, tamanho, tempo restante)
 │   ├── ErrorMessages.kt      traduz erros do yt-dlp para mensagens claras
 │   ├── CookieStore.kt        cookies do Instagram (formato cookies.txt)
 │   ├── UrlUtils.kt / Settings.kt
 ├── download/
 │   ├── DownloadWorker.kt     download em segundo plano + progresso
-│   ├── Downloads.kt          fila (WorkManager) e estado dos downloads
+│   ├── Downloads.kt          fila (WorkManager) e estado dos downloads em andamento
 │   ├── MediaSaver.kt         copia para Download/Baixador
 │   └── Notifications.kt
-└── ui/                       telas em Compose (principal e login do Instagram)
+├── history/History.kt        histórico salvo em JSON
+└── ui/                       telas em Compose: principal, configurações, login do Instagram
+                              e o atalho de download rápido (Baixar MP4/MP3)
 ```
 
 ## Aviso
